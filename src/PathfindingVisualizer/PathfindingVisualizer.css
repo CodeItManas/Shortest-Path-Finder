@@ -408,3 +408,38 @@ button:disabled {
   border: 1px solid #f59e0b;
   box-shadow: 0 0 6px rgba(251, 191, 36, 0.7);
 }
+
+.save-btn {
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+}
+
+.save-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+  transform: translateY(-1px);
+}
+
+.save-toast-banner {
+  width: 100%;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.25) 100%);
+  border: 1px solid #10b981;
+  color: #a7f3d0;
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  margin-bottom: 0.75rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  animation: fadeInToast 0.3s ease;
+}
+
+.time-chip {
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+.time-chip .chip-value {
+  color: #a5b4fc;
+}

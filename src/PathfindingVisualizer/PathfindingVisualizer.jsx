@@ -4,6 +4,7 @@ import {dijkstra} from '../algorithms/dijkstra';
 import {AStar} from '../algorithms/aStar';
 import {dfs} from '../algorithms/dfs';
 import {bfs} from '../algorithms/bfs';
+import {saveSession} from '../services/api';
 
 import './PathfindingVisualizer.css';
 
@@ -38,6 +39,8 @@ export default class PathfindingVisualizer extends Component {
       statusText: 'Ready to visualize. Select 2 points or draw walls!',
       pathLength: null,
       visitedCount: null,
+      execTime: null,
+      saveToast: '',
     };
 
     this.handleMouseDown = this.handleMouseDown.bind(this);
@@ -457,9 +460,11 @@ export default class PathfindingVisualizer extends Component {
     if (this.state.isRunning) return;
     this.clearGrid();
     this.toggleIsRunning();
+    this.algoStartTime = performance.now();
     this.setState({
       statusText: `Visualizing ${algo}...`,
       activeAlgo: algo,
+      saveToast: '',
     });
 
     const {grid} = this.state;
@@ -534,17 +539,20 @@ export default class PathfindingVisualizer extends Component {
       if (nodesInShortestPathOrder[i] === 'end') {
         setTimeout(() => {
           this.toggleIsRunning();
+          const execTime = Math.round(performance.now() - (this.algoStartTime || performance.now()));
           if (reachedTarget) {
             this.setState({
-              statusText: `✨ Shortest Path Found! (${pathLen} steps, ${totalVisited} nodes visited)`,
+              statusText: `✨ Shortest Path Found! (${pathLen} steps, ${totalVisited} nodes visited, ${execTime}ms)`,
               pathLength: pathLen,
               visitedCount: totalVisited,
+              execTime,
             });
           } else {
             this.setState({
-              statusText: `❌ No Path Possible to Target! (${totalVisited} nodes visited)`,
+              statusText: `❌ No Path Possible to Target! (${totalVisited} nodes visited, ${execTime}ms)`,
               pathLength: 0,
               visitedCount: totalVisited,
+              execTime,
             });
           }
         }, i * speed);
@@ -559,6 +567,51 @@ export default class PathfindingVisualizer extends Component {
       }
     }
   }
+
+  saveCurrentSession = async () => {
+    const {
+      activeAlgo,
+      START_NODE_ROW,
+      START_NODE_COL,
+      FINISH_NODE_ROW,
+      FINISH_NODE_COL,
+      grid,
+      pathLength,
+      visitedCount,
+      execTime,
+    } = this.state;
+
+    let wallsCount = 0;
+    for (const row of grid) {
+      for (const node of row) {
+        if (node.isWall) wallsCount++;
+      }
+    }
+
+    const payload = {
+      mode: 'grid',
+      algorithm: activeAlgo,
+      startNode: { row: START_NODE_ROW, col: START_NODE_COL },
+      endNode: { row: FINISH_NODE_ROW, col: FINISH_NODE_COL },
+      obstaclesCount: wallsCount,
+      gridSize: { rows: grid.length, cols: grid[0] ? grid[0].length : 0 },
+      pathLength: pathLength !== null ? pathLength : 0,
+      visitedNodesCount: visitedCount !== null ? visitedCount : 0,
+      executionTime: execTime !== null ? execTime : 0,
+      notes: `Grid session with ${wallsCount} obstacles.`,
+    };
+
+    const res = await saveSession(payload);
+    if (res.success) {
+      if (this.props.onSessionSaved) {
+        this.props.onSessionSaved();
+      }
+      this.setState({ saveToast: '💾 Grid session saved to MongoDB & history!' });
+      setTimeout(() => {
+        this.setState({ saveToast: '' });
+      }, 3500);
+    }
+  };
 
   render() {
     const {
@@ -588,8 +641,7 @@ export default class PathfindingVisualizer extends Component {
         <header className="visualizer-header">
           <div className="brand-title">
             <span className="brand-icon" role="img" aria-label="Map">🗺️</span>
-            <h1>OPTIMAL PATHFINDER</h1>
-            <span className="brand-badge">CLASSIC EDITION</span>
+            <h1>PATH FINDER</h1>
           </div>
 
           {/* Algorithm Selector Pills */}
@@ -675,8 +727,21 @@ export default class PathfindingVisualizer extends Component {
               onClick={() => this.resetBoard()}>
               <span role="img" aria-label="Reset">🔄</span> Reset Board
             </button>
+            <button
+              disabled={isRunning}
+              className="action-btn save-btn"
+              onClick={() => this.saveCurrentSession()}>
+              <span role="img" aria-label="Save">💾</span> Save Session
+            </button>
           </div>
         </div>
+
+        {/* Save Notification Toast */}
+        {this.state.saveToast && (
+          <div className="save-toast-banner">
+            <span>{this.state.saveToast}</span>
+          </div>
+        )}
 
         {/* Status & Point Coordinates Info Bar */}
         <div className="info-bar">
@@ -708,6 +773,12 @@ export default class PathfindingVisualizer extends Component {
               <div className="chip visited-chip">
                 <span className="chip-label">Visited:</span>
                 <span className="chip-value">{visitedCount} nodes</span>
+              </div>
+            )}
+            {this.state.execTime !== null && (
+              <div className="chip time-chip">
+                <span className="chip-label">Time:</span>
+                <span className="chip-value">{this.state.execTime} ms</span>
               </div>
             )}
           </div>
